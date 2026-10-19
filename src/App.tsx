@@ -889,7 +889,11 @@ export default function App() {
       <AdminConnectionsModal
         isOpen={isAdminModalOpen}
         onClose={() => setIsAdminModalOpen(false)}
-        currentUserEmail={userProfile?.email || ADMIN_EMAIL}
+        userProfile={userProfile}
+        onPromptLogin={() => {
+          setAuthModalMode('login');
+          setIsAuthModalOpen(true);
+        }}
       />
 
       {/* Pricing & Commercial Licensing Modal */}
