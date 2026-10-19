@@ -6,12 +6,13 @@ import {
   ArrowUpDown, 
   Search, 
   AlertCircle, 
-  ChevronRight, 
   Calendar, 
   Activity, 
   CheckCircle2,
-  FileSpreadsheet,
-  Download
+  Download,
+  Users,
+  CreditCard,
+  UserPlus
 } from 'lucide-react';
 import type { 
   PubMedArticle, 
@@ -21,6 +22,16 @@ import type {
   StudyFocus,
   AISynthesisResponse 
 } from './types/pubmed';
+import { 
+  auth, 
+  onAuthStateChanged, 
+  signOut, 
+  syncUserProfile, 
+  recordUserConnection, 
+  incrementUserSearchCount,
+  ADMIN_EMAIL,
+  type UserProfileData 
+} from './firebase';
 import { Header } from './components/Header';
 import { SearchBar } from './components/SearchBar';
 import { MetricsBar } from './components/MetricsBar';
@@ -29,6 +40,9 @@ import { AISynthesisPanel } from './components/AISynthesisPanel';
 import { ArticleInspectorModal } from './components/ArticleInspectorModal';
 import { CitationModal } from './components/CitationModal';
 import { SavedCollectionModal } from './components/SavedCollectionModal';
+import { AuthModal } from './components/AuthModal';
+import { AdminConnectionsModal } from './components/AdminConnectionsModal';
+import { PricingModal } from './components/PricingModal';
 import { exportArticlesToCSV } from './utils/citation';
 
 const DEFAULT_QUERY = 'GLP-1 receptor agonists heart failure preserved ejection fraction';
@@ -59,6 +73,13 @@ export default function App() {
   const [aiSynthesis, setAiSynthesis] = useState<AISynthesisResponse | null>(null);
   const [isAiSynthesizing, setIsAiSynthesizing] = useState(false);
 
+  // User Profile & Authentication State
+  const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('signup');
+  const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+  const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+
   // Modals & drawers
   const [inspectingArticle, setInspectingArticle] = useState<PubMedArticle | null>(null);
   const [citationArticle, setCitationArticle] = useState<PubMedArticle | null>(null);
@@ -73,6 +94,26 @@ export default function App() {
       return [];
     }
   });
+
+  // Track Firebase Auth state
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        try {
+          const profile = await syncUserProfile(user);
+          setUserProfile(profile);
+          // Record connection audit log
+          await recordUserConnection(user, profile.plan);
+        } catch (e) {
+          console.warn('Error syncing profile:', e);
+        }
+      } else {
+        setUserProfile(null);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     try {
@@ -102,6 +143,11 @@ export default function App() {
     setError(null);
     setSubmittedQuery(q);
     setAiSynthesis(null);
+
+    // Track user search query count in Firestore if logged in
+    if (userProfile?.id) {
+      incrementUserSearchCount(userProfile.id).catch(console.warn);
+    }
 
     try {
       const res = await fetch('/api/pubmed/search', {
@@ -160,6 +206,15 @@ export default function App() {
   useEffect(() => {
     performSearch(DEFAULT_QUERY);
   }, []);
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      setUserProfile(null);
+    } catch (err) {
+      console.error('Sign out error:', err);
+    }
+  };
 
   // Filtered and sorted articles
   const filteredArticles = useMemo(() => {
@@ -243,7 +298,6 @@ export default function App() {
     if (match) {
       setInspectingArticle(match);
     } else {
-      // Fetch specifically
       fetch(`/api/pubmed/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -274,9 +328,61 @@ export default function App() {
       <Header
         savedCount={savedArticles.length}
         onOpenSaved={() => setIsSavedModalOpen(true)}
+        userProfile={userProfile}
+        onOpenAuth={(mode) => {
+          setAuthModalMode(mode || 'signup');
+          setIsAuthModalOpen(true);
+        }}
+        onOpenPricing={() => setIsPricingModalOpen(true)}
+        onOpenAdmin={() => setIsAdminModalOpen(true)}
+        onSignOut={handleSignOut}
       />
 
       <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full">
+        {/* Commercial SaaS Hero Banner for Unauthenticated Visitors */}
+        {!userProfile && (
+          <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-blue-500/30 text-blue-200 border border-blue-400/30">
+                  Commercial Research Suite
+                </span>
+                <span className="text-xs text-blue-200">• Start 14-Day Pro Trial</span>
+              </div>
+              <h2 className="text-base sm:text-lg font-bold">
+                Create an Account to Track Searches, Save Literature & Access Gemini Synthesis
+              </h2>
+              <p className="text-xs text-blue-200/80">
+                Join thousands of biomedical researchers ranking literature by evidence hierarchy and clinical pertinence.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModalMode('login');
+                  setIsAuthModalOpen(true);
+                }}
+                className="px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModalMode('signup');
+                  setIsAuthModalOpen(true);
+                }}
+                className="px-4 py-2 text-xs font-bold text-slate-900 bg-white hover:bg-blue-50 rounded-lg shadow-sm transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <UserPlus className="w-3.5 h-3.5 text-blue-600" />
+                <span>Create Account</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Search Bar */}
         <SearchBar
           query={query}
@@ -768,6 +874,39 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Auth Modal (Login & Account Creation) */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        defaultMode={authModalMode}
+        onAuthSuccess={(profile) => {
+          setUserProfile(profile);
+        }}
+      />
+
+      {/* Admin Connections Console Modal */}
+      <AdminConnectionsModal
+        isOpen={isAdminModalOpen}
+        onClose={() => setIsAdminModalOpen(false)}
+        currentUserEmail={userProfile?.email || ADMIN_EMAIL}
+      />
+
+      {/* Pricing & Commercial Licensing Modal */}
+      <PricingModal
+        isOpen={isPricingModalOpen}
+        onClose={() => setIsPricingModalOpen(false)}
+        userProfile={userProfile}
+        onPlanUpdated={(newPlan) => {
+          if (userProfile) {
+            setUserProfile({ ...userProfile, plan: newPlan });
+          }
+        }}
+        onPromptAuth={() => {
+          setAuthModalMode('signup');
+          setIsAuthModalOpen(true);
+        }}
+      />
 
       {/* Deep Inspector Modal */}
       {inspectingArticle && (

@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile and account details for the PubMed Pertinence tool",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full name or researcher display name",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "User profile avatar URL",
+          "maxLength": 500
+        },
+        "institution": {
+          "type": "string",
+          "description": "University, hospital, lab, or organization name",
+          "maxLength": 150
+        },
+        "specialty": {
+          "type": "string",
+          "description": "Medical specialty or research domain",
+          "maxLength": 100
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["starter", "pro", "enterprise"],
+          "description": "Commercial license tier"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "User authorization role"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account registration timestamp"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last recorded login timestamp"
+        },
+        "searchCount": {
+          "type": "number",
+          "description": "Total number of queries executed by the user"
+        }
+      },
+      "required": ["id", "email", "displayName", "plan", "role"]
+    },
+    "UserConnection": {
+      "title": "UserConnection",
+      "description": "Connection audit log tracking when a user signs in or connects to the tool",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique connection event ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "User UID who connected"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of connected user"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of connected user",
+          "maxLength": 100
+        },
+        "plan": {
+          "type": "string",
+          "description": "User subscription plan at time of connection",
+          "maxLength": 50
+        },
+        "connectedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when session connected"
+        },
+        "userAgent": {
+          "type": "string",
+          "description": "Browser user agent string for analytics",
+          "maxLength": 300
+        }
+      },
+      "required": ["id", "userId", "userEmail", "connectedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Designated administrator with access to view all user connections and analytics",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Admin UID"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Admin email address"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Admin role designation"
+        }
+      },
+      "required": ["id", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile records indexed by auth UID"
+    },
+    "/user_connections/{connectionId}": {
+      "schema": "UserConnection",
+      "description": "Connection activity logs tracking logins across all users"
+    },
+    "/admins/{userId}": {
+      "schema": "Admin",
+      "description": "Trusted administrative user accounts"
+    }
+  }
+}
