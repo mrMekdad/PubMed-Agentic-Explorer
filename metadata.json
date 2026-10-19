@@ -1,0 +1,6 @@
+{
+  "name": "PubMed Pertinence Ranker & Explorer",
+  "description": "Discover, rank, and classify biomedical literature from PubMed by pertinence, evidence level, and clinical study design with AI-powered synthesis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
