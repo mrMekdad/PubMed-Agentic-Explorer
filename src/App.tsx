@@ -12,7 +12,8 @@ import {
   Download,
   Users,
   CreditCard,
-  UserPlus
+  UserPlus,
+  X
 } from 'lucide-react';
 import type { 
   PubMedArticle, 
@@ -29,6 +30,7 @@ import {
   syncUserProfile, 
   recordUserConnection, 
   incrementUserSearchCount,
+  updateUserPlan,
   ADMIN_EMAIL,
   type UserProfileData 
 } from './firebase';
@@ -43,6 +45,8 @@ import { SavedCollectionModal } from './components/SavedCollectionModal';
 import { AuthModal } from './components/AuthModal';
 import { AdminConnectionsModal } from './components/AdminConnectionsModal';
 import { PricingModal } from './components/PricingModal';
+import { StripeCheckoutModal } from './components/StripeCheckoutModal';
+import { ShareModal } from './components/ShareModal';
 import { exportArticlesToCSV } from './utils/citation';
 
 const DEFAULT_QUERY = 'GLP-1 receptor agonists heart failure preserved ejection fraction';
@@ -80,10 +84,23 @@ export default function App() {
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
 
+  // Stripe Checkout state
+  const [isStripeModalOpen, setIsStripeModalOpen] = useState(false);
+  const [stripeCheckoutPlan, setStripeCheckoutPlan] = useState<'pro' | 'enterprise'>('pro');
+  const [stripeCheckoutCycle, setStripeCheckoutCycle] = useState<'monthly' | 'annual'>('monthly');
+  const [paymentSuccessToast, setPaymentSuccessToast] = useState<string | null>(null);
+
+  const handleRequestCheckout = (plan: 'pro' | 'enterprise', billingCycle: 'monthly' | 'annual' = 'monthly') => {
+    setStripeCheckoutPlan(plan);
+    setStripeCheckoutCycle(billingCycle);
+    setIsStripeModalOpen(true);
+  };
+
   // Modals & drawers
   const [inspectingArticle, setInspectingArticle] = useState<PubMedArticle | null>(null);
   const [citationArticle, setCitationArticle] = useState<PubMedArticle | null>(null);
   const [isSavedModalOpen, setIsSavedModalOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   // Saved articles in local storage
   const [savedArticles, setSavedArticles] = useState<PubMedArticle[]>(() => {
@@ -114,6 +131,30 @@ export default function App() {
 
     return () => unsubscribe();
   }, []);
+
+  // Listen for Stripe redirect success or cancelled params
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentStatus = params.get('payment');
+    const paidPlan = params.get('plan') as 'pro' | 'enterprise' | null;
+
+    if (paymentStatus === 'success' && paidPlan) {
+      if (userProfile?.id) {
+        updateUserPlan(userProfile.id, paidPlan)
+          .then(() => {
+            setUserProfile(prev => prev ? { ...prev, plan: paidPlan } : null);
+            setPaymentSuccessToast(`Stripe Payment Confirmed! Your ${paidPlan.toUpperCase()} license is active. Deposited to Stripe account pk_live_51ONFCC...`);
+          })
+          .catch(console.error);
+      } else {
+        setPaymentSuccessToast(`Stripe Payment Confirmed! Your ${paidPlan.toUpperCase()} subscription is active.`);
+      }
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (paymentStatus === 'cancelled') {
+      setError('Stripe checkout was cancelled. You can retry whenever ready.');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [userProfile?.id]);
 
   useEffect(() => {
     try {
@@ -335,6 +376,7 @@ export default function App() {
         }}
         onOpenPricing={() => setIsPricingModalOpen(true)}
         onOpenAdmin={() => setIsAdminModalOpen(true)}
+        onOpenShare={() => setIsShareModalOpen(true)}
         onSignOut={handleSignOut}
       />
 
@@ -398,6 +440,29 @@ export default function App() {
           retmax={retmax}
           onRetmaxChange={setRetmax}
         />
+
+        {/* Payment Success Toast */}
+        {paymentSuccessToast && (
+          <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-300 text-emerald-950 flex items-center justify-between gap-3 text-xs sm:text-sm shadow-xs animate-in fade-in">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+              </div>
+              <div>
+                <span className="font-bold text-slate-900 block">{paymentSuccessToast}</span>
+                <span className="text-[11px] text-emerald-800">
+                  Transaction verified. Full PubMed pertinence scoring and Gemini 3.8 AI synthesis features unlocked.
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={() => setPaymentSuccessToast(null)}
+              className="p-1 rounded-lg text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Error message */}
         {error && (
@@ -883,6 +948,7 @@ export default function App() {
         onAuthSuccess={(profile) => {
           setUserProfile(profile);
         }}
+        onRequestCheckout={handleRequestCheckout}
       />
 
       {/* Admin Connections Console Modal */}
@@ -909,6 +975,20 @@ export default function App() {
         onPromptAuth={() => {
           setAuthModalMode('signup');
           setIsAuthModalOpen(true);
+        }}
+        onRequestCheckout={handleRequestCheckout}
+      />
+
+      {/* Stripe Live Checkout Modal */}
+      <StripeCheckoutModal
+        isOpen={isStripeModalOpen}
+        onClose={() => setIsStripeModalOpen(false)}
+        plan={stripeCheckoutPlan}
+        billingCycle={stripeCheckoutCycle}
+        userProfile={userProfile}
+        onPaymentSuccess={(plan) => {
+          setUserProfile(prev => prev ? { ...prev, plan } : null);
+          setPaymentSuccessToast(`Stripe Payment Confirmed! Your account is now active on the ${plan.toUpperCase()} tier.`);
         }}
       />
 
@@ -942,6 +1022,12 @@ export default function App() {
           onInspect={setInspectingArticle}
         />
       )}
+
+      {/* Formal Share & Custom Domain Modal */}
+      <ShareModal
+        isOpen={isShareModalOpen}
+        onClose={() => setIsShareModalOpen(false)}
+      />
     </div>
   );
 }

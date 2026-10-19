@@ -7,7 +7,8 @@ import {
   Zap, 
   Layers, 
   ArrowRight,
-  CreditCard
+  CreditCard,
+  Lock
 } from 'lucide-react';
 import { updateUserPlan, type UserProfileData } from '../firebase';
 
@@ -17,6 +18,7 @@ interface PricingModalProps {
   userProfile: UserProfileData | null;
   onPlanUpdated: (newPlan: 'starter' | 'pro' | 'enterprise') => void;
   onPromptAuth: () => void;
+  onRequestCheckout: (plan: 'pro' | 'enterprise', billingCycle: 'monthly' | 'annual') => void;
 }
 
 export const PricingModal: React.FC<PricingModalProps> = ({
@@ -25,6 +27,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   userProfile,
   onPlanUpdated,
   onPromptAuth,
+  onRequestCheckout,
 }) => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('monthly');
   const [upgradingPlan, setUpgradingPlan] = useState<string | null>(null);
@@ -42,6 +45,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     }
 
     if (plan === currentPlan) return;
+
+    if (plan === 'pro' || plan === 'enterprise') {
+      onClose();
+      onRequestCheckout(plan, billingCycle);
+      return;
+    }
 
     setUpgradingPlan(plan);
     try {

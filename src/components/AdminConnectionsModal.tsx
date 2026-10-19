@@ -10,8 +10,14 @@ import {
   Sparkles, 
   ShieldCheck, 
   CheckCircle2,
-  RefreshCw
+  RefreshCw,
+  CreditCard,
+  DollarSign,
+  TrendingUp,
+  ExternalLink,
+  Lock
 } from 'lucide-react';
+import { STRIPE_LIVE_PUBLISHABLE_KEY } from '../utils/stripe';
 import { 
   subscribeToConnectionLogs, 
   subscribeToAllUsers, 
@@ -37,11 +43,16 @@ export const AdminConnectionsModal: React.FC<AdminConnectionsModalProps> = ({
   const [logs, setLogs] = useState<ConnectionLog[]>([]);
   const [users, setUsers] = useState<UserProfileData[]>([]);
   const [filterText, setFilterText] = useState('');
-  const [activeTab, setActiveTab] = useState<'connections' | 'users'>('connections');
+  const [activeTab, setActiveTab] = useState<'connections' | 'users' | 'stripe'>('connections');
   const [isLoading, setIsLoading] = useState(true);
   const [listenerError, setListenerError] = useState<string | null>(null);
 
   const isVerifiedAdmin = userProfile?.email === ADMIN_EMAIL;
+
+  const proUsersCount = users.filter(u => u.plan === 'pro').length;
+  const enterpriseUsersCount = users.filter(u => u.plan === 'enterprise').length;
+  const paidUsersCount = proUsersCount + enterpriseUsersCount;
+  const estimatedMRR = proUsersCount * 29 + enterpriseUsersCount * 99;
 
   useEffect(() => {
     if (!isOpen || !isVerifiedAdmin) return;
@@ -212,45 +223,51 @@ export const AdminConnectionsModal: React.FC<AdminConnectionsModalProps> = ({
         </div>
 
         {/* Metric Cards Banner */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 sm:p-5 bg-slate-50 border-b border-slate-200 text-xs">
-          <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 sm:p-5 bg-slate-50 border-b border-slate-200 text-xs">
+          <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
             <span className="text-slate-500 font-semibold uppercase tracking-wider text-[10px] block mb-1">
-              Total Logged Connections
+              Logged Connections
             </span>
-            <div className="text-xl font-bold font-mono text-slate-900 flex items-center gap-2">
+            <div className="text-lg sm:text-xl font-bold font-mono text-slate-900 flex items-center gap-2">
               <span>{logs.length}</span>
               <Activity className="w-4 h-4 text-emerald-600" />
             </div>
           </div>
 
-          <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
             <span className="text-slate-500 font-semibold uppercase tracking-wider text-[10px] block mb-1">
               Registered Accounts
             </span>
-            <div className="text-xl font-bold font-mono text-slate-900 flex items-center gap-2">
+            <div className="text-lg sm:text-xl font-bold font-mono text-slate-900 flex items-center gap-2">
               <span>{users.length}</span>
               <ShieldCheck className="w-4 h-4 text-blue-600" />
             </div>
           </div>
 
-          <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
+          <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
             <span className="text-slate-500 font-semibold uppercase tracking-wider text-[10px] block mb-1">
-              Commercial Conversion Rate
+              Paid Subscribers
             </span>
-            <div className="text-xl font-bold font-mono text-purple-700 flex items-center gap-2">
-              <span>
-                {users.length > 0 
-                  ? `${Math.round((users.filter(u => u.plan === 'pro' || u.plan === 'enterprise').length / users.length) * 100)}%` 
-                  : '0%'}
-              </span>
-              <Sparkles className="w-4 h-4 text-purple-600" />
+            <div className="text-lg sm:text-xl font-bold font-mono text-indigo-700 flex items-center gap-2">
+              <span>{paidUsersCount}</span>
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+            </div>
+          </div>
+
+          <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
+            <span className="text-slate-500 font-semibold uppercase tracking-wider text-[10px] block mb-1">
+              Estimated Monthly MRR
+            </span>
+            <div className="text-lg sm:text-xl font-bold font-mono text-emerald-700 flex items-center gap-2">
+              <span>${estimatedMRR}</span>
+              <DollarSign className="w-4 h-4 text-emerald-600" />
             </div>
           </div>
         </div>
 
         {/* Tab & Filter bar */}
         <div className="px-4 sm:px-6 py-3 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={() => setActiveTab('connections')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
@@ -271,6 +288,18 @@ export const AdminConnectionsModal: React.FC<AdminConnectionsModalProps> = ({
               }`}
             >
               User Directory ({users.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('stripe')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5 ${
+                activeTab === 'stripe'
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+              }`}
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Stripe & Revenue</span>
             </button>
           </div>
 
@@ -370,7 +399,7 @@ export const AdminConnectionsModal: React.FC<AdminConnectionsModalProps> = ({
                 </table>
               </div>
             )
-          ) : (
+          ) : activeTab === 'users' ? (
             filteredUsers.length === 0 ? (
               <div className="p-12 text-center text-slate-400 space-y-2">
                 <Users className="w-8 h-8 mx-auto text-slate-300" />
@@ -435,6 +464,150 @@ export const AdminConnectionsModal: React.FC<AdminConnectionsModalProps> = ({
                 </table>
               </div>
             )
+          ) : (
+            /* Stripe & Revenue Hub */
+            <div className="space-y-6">
+              {/* Stripe Account Status Box */}
+              <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-md">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        Stripe Live Production Account
+                      </span>
+                      <span className="text-xs text-indigo-200">USD Currency</span>
+                    </div>
+                    <h3 className="text-lg font-bold">Stripe Merchant Payment Gateway</h3>
+                    <p className="text-xs text-indigo-200/90 font-mono">
+                      Account Key: {STRIPE_LIVE_PUBLISHABLE_KEY}
+                    </p>
+                  </div>
+
+                  <a
+                    href="https://dashboard.stripe.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
+                  >
+                    <span>Open Stripe Dashboard</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div>
+                    <span className="text-indigo-300 text-[10px] uppercase font-semibold block">Pro Subscribers</span>
+                    <span className="text-lg font-bold font-mono text-white">{proUsersCount}</span>
+                    <span className="text-[10px] text-indigo-200 block">@ $29 / mo</span>
+                  </div>
+                  <div>
+                    <span className="text-indigo-300 text-[10px] uppercase font-semibold block">Enterprise Labs</span>
+                    <span className="text-lg font-bold font-mono text-white">{enterpriseUsersCount}</span>
+                    <span className="text-[10px] text-indigo-200 block">@ $99 / mo</span>
+                  </div>
+                  <div>
+                    <span className="text-indigo-300 text-[10px] uppercase font-semibold block">Monthly MRR</span>
+                    <span className="text-lg font-bold font-mono text-emerald-400">${estimatedMRR}</span>
+                    <span className="text-[10px] text-indigo-200 block">per month</span>
+                  </div>
+                  <div>
+                    <span className="text-indigo-300 text-[10px] uppercase font-semibold block">Annual Run Rate</span>
+                    <span className="text-lg font-bold font-mono text-emerald-400">${estimatedMRR * 12}</span>
+                    <span className="text-[10px] text-indigo-200 block">projected ARR</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Paying Subscribers Roster */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-indigo-600" />
+                    <span>Paid Commercial Subscribers ({paidUsersCount})</span>
+                  </h4>
+                  <span className="text-xs text-slate-500">
+                    Direct deposits routed to your connected Stripe account
+                  </span>
+                </div>
+
+                {paidUsersCount === 0 ? (
+                  <div className="p-8 text-center border border-dashed border-slate-300 rounded-xl bg-slate-50 text-slate-500 text-xs">
+                    No users have upgraded to Pro or Enterprise yet. When users subscribe, they will appear here with their billing tier.
+                  </div>
+                ) : (
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
+                    <table className="w-full text-left text-xs text-slate-700 divide-y divide-slate-200">
+                      <thead className="bg-slate-50 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+                        <tr>
+                          <th className="py-3 px-4">Subscriber</th>
+                          <th className="py-3 px-4">Institution</th>
+                          <th className="py-3 px-4">Subscription Plan</th>
+                          <th className="py-3 px-4">Monthly Rate</th>
+                          <th className="py-3 px-4">Manage Plan</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {users.filter(u => u.plan === 'pro' || u.plan === 'enterprise').map((u) => (
+                          <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="font-semibold text-slate-900">{u.displayName}</div>
+                              <div className="font-mono text-slate-500 text-[11px]">{u.email}</div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="text-slate-800 font-medium">{u.institution || 'Independent Lab'}</div>
+                              <div className="text-slate-500 text-[11px]">{u.specialty}</div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                u.plan === 'enterprise' 
+                                  ? 'bg-purple-100 text-purple-800 border border-purple-200' 
+                                  : 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                              }`}>
+                                {u.plan === 'enterprise' ? 'Enterprise Lab' : 'Pro Researcher'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                              {u.plan === 'enterprise' ? '$99 / mo' : '$29 / mo'}
+                            </td>
+                            <td className="py-3 px-4">
+                              <select
+                                value={u.plan}
+                                onChange={async (e) => {
+                                  const newPlan = e.target.value as 'starter' | 'pro' | 'enterprise';
+                                  try {
+                                    await updateUserPlan(u.id, newPlan);
+                                    setUsers(prev => prev.map(item => item.id === u.id ? { ...item, plan: newPlan } : item));
+                                  } catch (err: any) {
+                                    alert('Could not update user plan: ' + err.message);
+                                  }
+                                }}
+                                className="bg-slate-50 border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+                              >
+                                <option value="starter">Downgrade to Starter ($0)</option>
+                                <option value="pro">Pro ($29/mo)</option>
+                                <option value="enterprise">Enterprise ($99/mo)</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Developer & Secret Key Instructions */}
+              <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 space-y-2">
+                <div className="font-bold flex items-center gap-1.5 text-blue-950">
+                  <ShieldCheck className="w-4 h-4 text-blue-700" />
+                  <span>Stripe Webhooks & Secret Key Automation</span>
+                </div>
+                <p className="text-blue-900/80 leading-relaxed">
+                  Your live publishable key (<code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-950">pk_live_51ONFCC...</code>) is actively connected. To enable automated server-to-server Checkout Session creation and webhook reconciliation, you can optionally add your Stripe Secret Key (<code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-blue-950">STRIPE_SECRET_KEY=sk_live_...</code>) in your environment secrets.
+                </p>
+              </div>
+            </div>
           )}
         </div>
 

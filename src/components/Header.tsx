@@ -10,7 +10,8 @@ import {
   ChevronDown, 
   ShieldCheck, 
   UserPlus,
-  LogIn
+  LogIn,
+  Share2
 } from 'lucide-react';
 import type { UserProfileData } from '../firebase';
 import { ADMIN_EMAIL } from '../firebase';
@@ -23,6 +24,7 @@ interface HeaderProps {
   onOpenPricing: () => void;
   onOpenAdmin: () => void;
   onSignOut: () => void;
+  onOpenShare?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -84,6 +86,18 @@ export const Header: React.FC<HeaderProps> = ({
             <CreditCard className="w-3.5 h-3.5 text-indigo-600" />
             <span>Pricing</span>
           </button>
+
+          {/* Formal Access Link Button */}
+          {onOpenShare && (
+            <button
+              onClick={onOpenShare}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors shadow-2xs cursor-pointer"
+              title="Get formal access link & custom domain instructions"
+            >
+              <Share2 className="w-3.5 h-3.5 text-blue-600" />
+              <span className="hidden md:inline">Formal Link</span>
+            </button>
+          )}
 
           {/* Saved Library Button */}
           <button
@@ -161,6 +175,19 @@ export const Header: React.FC<HeaderProps> = ({
                       <CreditCard className="w-4 h-4 text-indigo-600" />
                       <span>Commercial Plan ({userProfile.plan.toUpperCase()})</span>
                     </button>
+
+                    {onOpenShare && (
+                      <button
+                        onClick={() => {
+                          setShowDropdown(false);
+                          onOpenShare();
+                        }}
+                        className="w-full text-left px-4 py-2 text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Share2 className="w-4 h-4 text-blue-600" />
+                        <span>Formal Access Link & Domain</span>
+                      </button>
+                    )}
 
                     {isAdmin && (
                       <button

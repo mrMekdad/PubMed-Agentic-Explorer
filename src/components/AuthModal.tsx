@@ -18,6 +18,7 @@ interface AuthModalProps {
   onClose: () => void;
   onAuthSuccess: (profile: UserProfileData) => void;
   defaultMode?: 'login' | 'signup';
+  onRequestCheckout?: (plan: 'pro' | 'enterprise', billingCycle: 'monthly' | 'annual') => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -25,6 +26,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onAuthSuccess,
   defaultMode = 'signup',
+  onRequestCheckout,
 }) => {
   const [mode, setMode] = useState<'login' | 'signup'>(defaultMode);
   const [institution, setInstitution] = useState('');
@@ -41,11 +43,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const user = await loginWithGoogle();
       
+      // If paid tier is selected on sign up, set initial as starter until Stripe checkout completes
+      const isPaid = mode === 'signup' && (selectedPlan === 'pro' || selectedPlan === 'enterprise');
+      const initialPlan = isPaid ? 'starter' : (mode === 'signup' ? selectedPlan : undefined);
+
       // Sync profile with entered institution / specialty / plan
       const profile = await syncUserProfile(user, {
         institution: institution.trim() || undefined,
         specialty: specialty.trim() || undefined,
-        plan: mode === 'signup' ? selectedPlan : undefined,
+        plan: initialPlan,
       });
 
       // Record connection log so admin can track who connected!
@@ -53,6 +59,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       onAuthSuccess(profile);
       onClose();
+
+      // If user selected a paid account on signup, redirect them to Stripe checkout!
+      if (isPaid && onRequestCheckout) {
+        onRequestCheckout(selectedPlan as 'pro' | 'enterprise', 'monthly');
+      }
     } catch (err: any) {
       console.error('Authentication error:', err);
       if (err.code === 'auth/popup-closed-by-user') {
@@ -168,42 +179,67 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               {/* Tier Selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  Select Starting Tier
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                  <span className="flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    Select Starting Commercial Tier
+                  </span>
+                  <span className="text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-2 py-0.5 rounded">
+                    Stripe Live Connected
+                  </span>
                 </label>
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-3 gap-2 text-xs">
                   <button
                     type="button"
                     onClick={() => setSelectedPlan('starter')}
-                    className={`p-3 rounded-lg border text-left cursor-pointer transition-all ${
+                    className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all ${
                       selectedPlan === 'starter'
                         ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-500'
                         : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <div className="font-bold text-slate-900">Free Starter</div>
-                    <div className="text-[11px] text-slate-500">10 searches / day</div>
+                    <div className="font-bold text-slate-900 text-xs">Starter</div>
+                    <div className="text-[10px] text-slate-500">10 searches / day</div>
                     <div className="mt-1 font-mono font-bold text-slate-700">$0 / mo</div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedPlan('pro')}
-                    className={`p-3 rounded-lg border text-left cursor-pointer transition-all relative ${
+                    className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all relative ${
                       selectedPlan === 'pro'
                         ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-500'
                         : 'border-slate-200 hover:bg-slate-50'
                     }`}
                   >
-                    <span className="absolute top-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0.2 rounded bg-indigo-600 text-white uppercase">
+                    <span className="absolute top-1 right-1 text-[8px] font-bold px-1 py-0.1 rounded bg-indigo-600 text-white uppercase">
                       Popular
                     </span>
-                    <div className="font-bold text-indigo-900">Pro Researcher</div>
-                    <div className="text-[11px] text-indigo-700">Unlimited + Deep AI</div>
-                    <div className="mt-1 font-mono font-bold text-indigo-900">$29 / mo (14-Day Trial)</div>
+                    <div className="font-bold text-indigo-900 text-xs">Pro</div>
+                    <div className="text-[10px] text-indigo-700">Unlimited + AI</div>
+                    <div className="mt-1 font-mono font-bold text-indigo-900">$29 / mo</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPlan('enterprise')}
+                    className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all ${
+                      selectedPlan === 'enterprise'
+                        ? 'border-purple-600 bg-purple-50/70 ring-1 ring-purple-500'
+                        : 'border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="font-bold text-purple-900 text-xs">Enterprise</div>
+                    <div className="text-[10px] text-purple-700">Multi-seat lab</div>
+                    <div className="mt-1 font-mono font-bold text-purple-900">$99 / mo</div>
                   </button>
                 </div>
+                {selectedPlan !== 'starter' && (
+                  <p className="text-[11px] text-indigo-700 mt-2 bg-indigo-50/70 border border-indigo-100 rounded-md p-1.5 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <span>Paid accounts automatically redirect to Stripe checkout to activate your subscription.</span>
+                  </p>
+                )}
               </div>
             </div>
           )}
