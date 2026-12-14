@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="system-ui, sans-serif" font-size="14">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="760" height="360" fill="#f8fafc"/>
+  <text x="380" y="28" text-anchor="middle" font-size="17" font-weight="600" fill="#0f172a">PubMed-Agentic-Explorer: architecture</text>
+
+  <rect x="30" y="80" width="150" height="70" rx="8" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="105" y="110" text-anchor="middle" fill="#1e3a8a">React + Vite client</text>
+  <text x="105" y="130" text-anchor="middle" fill="#1e3a8a" font-size="12">search, ranking UI</text>
+
+  <rect x="300" y="80" width="160" height="70" rx="8" fill="#dcfce7" stroke="#22c55e"/>
+  <text x="380" y="110" text-anchor="middle" fill="#14532d">Express server</text>
+  <text x="380" y="130" text-anchor="middle" fill="#14532d" font-size="12">server.ts</text>
+
+  <rect x="570" y="40" width="160" height="56" rx="8" fill="#fef9c3" stroke="#eab308"/>
+  <text x="650" y="64" text-anchor="middle" fill="#713f12">PubMed (XML)</text>
+  <text x="650" y="82" text-anchor="middle" fill="#713f12" font-size="12">fast-xml-parser</text>
+
+  <rect x="570" y="130" width="160" height="56" rx="8" fill="#fae8ff" stroke="#c026d3"/>
+  <text x="650" y="154" text-anchor="middle" fill="#701a75">Gemini API</text>
+  <text x="650" y="172" text-anchor="middle" fill="#701a75" font-size="12">@google/genai</text>
+
+  <rect x="300" y="250" width="160" height="60" rx="8" fill="#ffedd5" stroke="#f97316"/>
+  <text x="380" y="276" text-anchor="middle" fill="#7c2d12">Stripe</text>
+  <text x="380" y="294" text-anchor="middle" fill="#7c2d12" font-size="12">subscription payments</text>
+
+  <rect x="30" y="250" width="190" height="60" rx="8" fill="#fee2e2" stroke="#ef4444"/>
+  <text x="125" y="272" text-anchor="middle" fill="#7f1d1d">Firebase Auth + Firestore</text>
+  <text x="125" y="292" text-anchor="middle" fill="#7f1d1d" font-size="12">firestore.rules enforce access</text>
+
+  <g stroke="#475569" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M180 115H300"/>
+    <path d="M460 100L570 70"/>
+    <path d="M460 130L570 158"/>
+    <path d="M380 150V250"/>
+    <path d="M105 150V250"/>
+  </g>
+  <text x="240" y="108" text-anchor="middle" font-size="11" fill="#475569">requests</text>
+  <text x="392" y="205" font-size="11" fill="#475569">checkout</text>
+  <text x="112" y="205" font-size="11" fill="#475569">sign-in, user data</text>
+</svg>
